@@ -301,26 +301,8 @@ export function getTransformedRoutes(
 ): NormalizedRoutes {
   const { cleanUrls, rewrites, redirects, headers, trailingSlash } =
     vercelConfig;
-  let { routes = null } = vercelConfig;
-  if (routes) {
-    const hasNewProperties =
-      typeof cleanUrls !== 'undefined' ||
-      typeof trailingSlash !== 'undefined' ||
-      typeof redirects !== 'undefined' ||
-      typeof headers !== 'undefined' ||
-      typeof rewrites !== 'undefined';
-
-    if (hasNewProperties) {
-      const error = createError(
-        'invalid_mixed_routes',
-        'If `rewrites`, `redirects`, `headers`, `cleanUrls` or `trailingSlash` are used, then `routes` cannot be present.',
-        'https://vercel.link/mix-routing-props',
-        'Learn More'
-      );
-      return { routes, error };
-    }
-    return normalizeRoutes(routes);
-  }
+  const { routes: userRoutes = null } = vercelConfig;
+  let result: Route[] | null = null;
 
   if (typeof cleanUrls !== 'undefined') {
     const normalized = normalizeRoutes(
@@ -328,20 +310,29 @@ export function getTransformedRoutes(
     );
     if (normalized.error) {
       normalized.error.code = 'invalid_clean_urls';
-      return { routes, error: normalized.error };
+      return { routes: result, error: normalized.error };
     }
-    routes = routes || [];
-    routes.push(...(normalized.routes || []));
+    result = result || [];
+    result.push(...(normalized.routes || []));
   }
 
   if (typeof trailingSlash !== 'undefined') {
     const normalized = normalizeRoutes(convertTrailingSlash(trailingSlash));
     if (normalized.error) {
       normalized.error.code = 'invalid_trailing_slash';
-      return { routes, error: normalized.error };
+      return { routes: result, error: normalized.error };
     }
-    routes = routes || [];
-    routes.push(...(normalized.routes || []));
+    result = result || [];
+    result.push(...(normalized.routes || []));
+  }
+
+  if (userRoutes) {
+    const normalized = normalizeRoutes(userRoutes);
+    if (normalized.error) {
+      return { routes: result, error: normalized.error };
+    }
+    result = result || [];
+    result.push(...(normalized.routes || []));
   }
 
   if (typeof redirects !== 'undefined') {
@@ -351,7 +342,7 @@ export function getTransformedRoutes(
       .find(notEmpty);
     if (regexErrorMessage) {
       return {
-        routes,
+        routes: result,
         error: createError(
           'invalid_redirect',
           regexErrorMessage,
@@ -365,7 +356,7 @@ export function getTransformedRoutes(
       .find(notEmpty);
     if (patternError) {
       return {
-        routes,
+        routes: result,
         error: createError(
           code,
           patternError.message,
@@ -377,7 +368,7 @@ export function getTransformedRoutes(
     const redirectErrorMessage = redirects.map(checkRedirect).find(notEmpty);
     if (redirectErrorMessage) {
       return {
-        routes,
+        routes: result,
         error: createError(
           code,
           redirectErrorMessage,
@@ -389,10 +380,10 @@ export function getTransformedRoutes(
     const normalized = normalizeRoutes(convertRedirects(redirects));
     if (normalized.error) {
       normalized.error.code = code;
-      return { routes, error: normalized.error };
+      return { routes: result, error: normalized.error };
     }
-    routes = routes || [];
-    routes.push(...(normalized.routes || []));
+    result = result || [];
+    result.push(...(normalized.routes || []));
   }
 
   if (typeof headers !== 'undefined') {
@@ -402,7 +393,7 @@ export function getTransformedRoutes(
       .find(notEmpty);
     if (regexErrorMessage) {
       return {
-        routes,
+        routes: result,
         error: createError(
           code,
           regexErrorMessage,
@@ -416,7 +407,7 @@ export function getTransformedRoutes(
       .find(notEmpty);
     if (patternError) {
       return {
-        routes,
+        routes: result,
         error: createError(
           code,
           patternError.message,
@@ -428,10 +419,10 @@ export function getTransformedRoutes(
     const normalized = normalizeRoutes(convertHeaders(headers));
     if (normalized.error) {
       normalized.error.code = code;
-      return { routes, error: normalized.error };
+      return { routes: result, error: normalized.error };
     }
-    routes = routes || [];
-    routes.push(...(normalized.routes || []));
+    result = result || [];
+    result.push(...(normalized.routes || []));
   }
 
   if (typeof rewrites !== 'undefined') {
@@ -441,7 +432,7 @@ export function getTransformedRoutes(
       .find(notEmpty);
     if (regexErrorMessage) {
       return {
-        routes,
+        routes: result,
         error: createError(
           code,
           regexErrorMessage,
@@ -455,7 +446,7 @@ export function getTransformedRoutes(
       .find(notEmpty);
     if (patternError) {
       return {
-        routes,
+        routes: result,
         error: createError(
           code,
           patternError.message,
@@ -467,12 +458,12 @@ export function getTransformedRoutes(
     const normalized = normalizeRoutes(convertRewrites(rewrites));
     if (normalized.error) {
       normalized.error.code = code;
-      return { routes, error: normalized.error };
+      return { routes: result, error: normalized.error };
     }
-    routes = routes || [];
-    routes.push({ handle: 'filesystem' });
-    routes.push(...(normalized.routes || []));
+    result = result || [];
+    result.push({ handle: 'filesystem' });
+    result.push(...(normalized.routes || []));
   }
 
-  return { routes, error: null };
+  return { routes: result, error: null };
 }
